@@ -1,0 +1,380 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidChunkId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'themePreference', 'aiModelPreference',
+          'chunkSizeTokens', 'chunkOverlapTokens', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'profileImage', 'themePreference', 'aiModelPreference',
+          'chunkSizeTokens', 'chunkOverlapTokens', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('profileImage' in data) || (data.profileImage is string && data.profileImage.size() <= 1000))
+        && data.themePreference in ['light', 'dark', 'system']
+        && data.aiModelPreference in ['gemini-4-hydrogen', 'gemini-4-neon']
+        && data.chunkSizeTokens is int && data.chunkSizeTokens >= 200 && data.chunkSizeTokens <= 2000
+        && data.chunkOverlapTokens is int && data.chunkOverlapTokens >= 0 && data.chunkOverlapTokens <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentRecord(data) {
+      return data.keys().hasAll([
+          'documentId', 'ownerUid', 'filename', 'fileType', 'fileSize',
+          'pageCount', 'chunkCount', 'storagePath', 'sha256Hash',
+          'processingStatus', 'extractionMethod', 'previewText',
+          'usageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'documentId', 'ownerUid', 'filename', 'fileType', 'fileSize',
+          'pageCount', 'chunkCount', 'storagePath', 'sha256Hash',
+          'processingStatus', 'extractionMethod', 'previewText',
+          'usageCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.documentId)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 255
+        && data.fileType in ['pdf', 'docx', 'txt']
+        && data.fileSize is int && data.fileSize > 0 && data.fileSize <= 20971520
+        && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 5000
+        && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 20000
+        && data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 500
+        && data.sha256Hash is string && data.sha256Hash.size() >= 16 && data.sha256Hash.size() <= 128
+        && data.processingStatus in ['processing', 'ready', 'failed']
+        && data.extractionMethod in ['native', 'ocr', 'text']
+        && data.previewText is string && data.previewText.size() <= 4000
+        && data.usageCount is int && data.usageCount >= 0 && data.usageCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentChunk(data) {
+      return data.keys().hasAll([
+          'chunkId', 'documentId', 'ownerUid', 'chunkIndex',
+          'pageNumber', 'chunkText', 'embeddingReference', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'chunkId', 'documentId', 'ownerUid', 'chunkIndex',
+          'pageNumber', 'chunkText', 'embeddingReference', 'createdAt'
+        ])
+        && isValidChunkId(data.chunkId)
+        && isValidId(data.documentId)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 50000
+        && data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 5000
+        && data.chunkText is string && data.chunkText.size() >= 1 && data.chunkText.size() <= 10000
+        && data.embeddingReference is string && data.embeddingReference.size() >= 1 && data.embeddingReference.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'conversationId', 'ownerUid', 'title', 'documentIds',
+          'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'conversationId', 'ownerUid', 'title', 'documentIds',
+          'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.conversationId)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.documentIds is list && data.documentIds.size() <= 20
+        && (data.documentIds.size() == 0 || data.documentIds[0] is string)
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 50000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'messageId', 'conversationId', 'ownerUid', 'role',
+          'content', 'sufficientEvidence', 'citations', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'messageId', 'conversationId', 'ownerUid', 'role',
+          'content', 'sufficientEvidence', 'citations', 'createdAt'
+        ])
+        && isValidId(data.messageId)
+        && isValidId(data.conversationId)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 32000
+        && data.sufficientEvidence is bool
+        && data.citations is list && data.citations.size() <= 25
+        && (data.citations.size() == 0 || data.citations[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedSummary(data) {
+      return data.keys().hasAll([
+          'summaryId', 'documentId', 'documentName', 'ownerUid',
+          'summaryType', 'summaryContent', 'keyPoints', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'summaryId', 'documentId', 'documentName', 'ownerUid',
+          'summaryType', 'summaryContent', 'keyPoints', 'createdAt'
+        ])
+        && isValidId(data.summaryId)
+        && isValidId(data.documentId)
+        && data.documentName is string && data.documentName.size() >= 1 && data.documentName.size() <= 255
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.summaryType in ['short', 'detailed', 'executive']
+        && data.summaryContent is string && data.summaryContent.size() >= 1 && data.summaryContent.size() <= 50000
+        && data.keyPoints is list && data.keyPoints.size() <= 30
+        && (data.keyPoints.size() == 0 || data.keyPoints[0] is string)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExtractedEntities(data) {
+      return data.keys().hasAll([
+          'extractionId', 'documentId', 'documentName', 'ownerUid',
+          'payload', 'totalItems', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'extractionId', 'documentId', 'documentName', 'ownerUid',
+          'payload', 'totalItems', 'createdAt'
+        ])
+        && isValidId(data.extractionId)
+        && isValidId(data.documentId)
+        && data.documentName is string && data.documentName.size() >= 1 && data.documentName.size() <= 255
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.payload is map
+        && data.totalItems is int && data.totalItems >= 0 && data.totalItems <= 10000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDocumentComparison(data) {
+      return data.keys().hasAll([
+          'comparisonId', 'ownerUid', 'documentIds', 'documentNames',
+          'query', 'result', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'comparisonId', 'ownerUid', 'documentIds', 'documentNames',
+          'query', 'result', 'createdAt'
+        ])
+        && isValidId(data.comparisonId)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.documentIds is list && data.documentIds.size() >= 2 && data.documentIds.size() <= 10
+        && data.documentIds[0] is string
+        && data.documentNames is list && data.documentNames.size() >= 2 && data.documentNames.size() <= 10
+        && data.documentNames[0] is string
+        && data.query is string && data.query.size() >= 1 && data.query.size() <= 1000
+        && data.result is map
+        && data.createdAt is timestamp;
+    }
+
+    // /users/{userId} - Private PII isolated per user; listing denied
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'profileImage', 'themePreference', 'aiModelPreference',
+          'chunkSizeTokens', 'chunkOverlapTokens', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid;
+    }
+
+    // /documents/{documentId}
+    match /documents/{documentId} {
+      allow get: if isSignedIn() && isValidId(documentId) && (resource == null || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(documentId)
+        && isValidDocumentRecord(incoming())
+        && incoming().documentId == documentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(documentId)
+        && existing().ownerUid == request.auth.uid
+        && isValidDocumentRecord(incoming())
+        && incoming().documentId == existing().documentId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['filename', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['usageCount', 'updatedAt']) ||
+          (
+            existing().processingStatus == 'processing' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'processingStatus', 'pageCount', 'chunkCount', 'previewText', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(documentId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // /documentChunks/{chunkId}
+    match /documentChunks/{chunkId} {
+      allow get: if isSignedIn() && isValidChunkId(chunkId) && (resource == null || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidChunkId(chunkId)
+        && isValidDocumentChunk(incoming())
+        && incoming().chunkId == chunkId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/documents/$(incoming().documentId))
+        && get(/databases/$(database)/documents/documents/$(incoming().documentId)).data.ownerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidChunkId(chunkId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // /conversations/{conversationId}
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && (resource == null || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && incoming().conversationId == conversationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(conversationId)
+        && existing().ownerUid == request.auth.uid
+        && isValidConversation(incoming())
+        && incoming().conversationId == existing().conversationId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['documentIds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messageCount', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(conversationId) && existing().ownerUid == request.auth.uid;
+
+      // Subcollection: /conversations/{conversationId}/messages/{messageId}
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && (
+            resource == null ||
+            (
+              existing().ownerUid == request.auth.uid &&
+              get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerUid == request.auth.uid
+            )
+          );
+        allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().messageId == messageId
+          && incoming().conversationId == conversationId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/conversations/$(conversationId))
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerUid == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && existing().ownerUid == request.auth.uid
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerUid == request.auth.uid;
+      }
+    }
+
+    // /summaries/{summaryId}
+    match /summaries/{summaryId} {
+      allow get: if isSignedIn() && isValidId(summaryId) && (resource == null || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(summaryId)
+        && isValidSavedSummary(incoming())
+        && incoming().summaryId == summaryId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/documents/$(incoming().documentId))
+        && get(/databases/$(database)/documents/documents/$(incoming().documentId)).data.ownerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(summaryId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // /extractions/{extractionId}
+    match /extractions/{extractionId} {
+      allow get: if isSignedIn() && isValidId(extractionId) && (resource == null || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(extractionId)
+        && isValidExtractedEntities(incoming())
+        && incoming().extractionId == extractionId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/documents/$(incoming().documentId))
+        && get(/databases/$(database)/documents/documents/$(incoming().documentId)).data.ownerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(extractionId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // /comparisons/{comparisonId}
+    match /comparisons/{comparisonId} {
+      allow get: if isSignedIn() && isValidId(comparisonId) && (resource == null || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(comparisonId)
+        && isValidDocumentComparison(incoming())
+        && incoming().comparisonId == comparisonId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(comparisonId) && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

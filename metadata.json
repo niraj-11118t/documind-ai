@@ -1,0 +1,6 @@
+{
+  "name": "DocuMind AI",
+  "description": "DocuMind AI – Intelligent Document Research Assistant. Full-stack AI document intelligence platform with RAG, grounded citations, summarization, structured extraction, and multi-document comparison.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

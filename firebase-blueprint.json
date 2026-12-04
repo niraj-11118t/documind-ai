@@ -1,0 +1,420 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and workspace preferences stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "profileImage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "aiModelPreference": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-4-neon"]
+        },
+        "chunkSizeTokens": {
+          "type": "integer",
+          "description": "Configured chunk token size (200-2000)."
+        },
+        "chunkOverlapTokens": {
+          "type": "integer",
+          "description": "Configured overlap tokens (0-500)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "themePreference", "aiModelPreference", "chunkSizeTokens", "chunkOverlapTokens", "createdAt", "updatedAt"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Metadata for an uploaded PDF, DOCX, or TXT document.",
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "fileType": {
+          "type": "string",
+          "enum": ["pdf", "docx", "txt"]
+        },
+        "fileSize": {
+          "type": "integer",
+          "description": "Size in bytes (max 20MB)."
+        },
+        "pageCount": {
+          "type": "integer"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "sha256Hash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "processingStatus": {
+          "type": "string",
+          "enum": ["processing", "ready", "failed"]
+        },
+        "extractionMethod": {
+          "type": "string",
+          "enum": ["native", "ocr", "text"]
+        },
+        "previewText": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "usageCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["documentId", "ownerUid", "filename", "fileType", "fileSize", "pageCount", "chunkCount", "storagePath", "sha256Hash", "processingStatus", "extractionMethod", "previewText", "usageCount", "createdAt", "updatedAt"]
+    },
+    "DocumentChunk": {
+      "title": "DocumentChunk",
+      "description": "Chunk metadata linked to a parent document and server-side vector index.",
+      "type": "object",
+      "properties": {
+        "chunkId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "integer"
+        },
+        "pageNumber": {
+          "type": "integer"
+        },
+        "chunkText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "embeddingReference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["chunkId", "documentId", "ownerUid", "chunkIndex", "pageNumber", "chunkText", "embeddingReference", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "User-scoped RAG chat session linked to selected documents.",
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "documentIds": {
+          "type": "array",
+          "description": "List of associated document IDs (max 20)."
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["conversationId", "ownerUid", "title", "documentIds", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single user question or grounded AI answer inside a conversation.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000
+        },
+        "sufficientEvidence": {
+          "type": "boolean"
+        },
+        "citations": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["messageId", "conversationId", "ownerUid", "role", "content", "sufficientEvidence", "citations", "createdAt"]
+    },
+    "SavedSummary": {
+      "title": "SavedSummary",
+      "description": "AI-generated Short, Detailed, or Executive summary saved by the document owner.",
+      "type": "object",
+      "properties": {
+        "summaryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "summaryType": {
+          "type": "string",
+          "enum": ["short", "detailed", "executive"]
+        },
+        "summaryContent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50000
+        },
+        "keyPoints": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["summaryId", "documentId", "documentName", "ownerUid", "summaryType", "summaryContent", "keyPoints", "createdAt"]
+    },
+    "ExtractedEntities": {
+      "title": "ExtractedEntities",
+      "description": "Structured information extracted from a document.",
+      "type": "object",
+      "properties": {
+        "extractionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "totalItems": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["extractionId", "documentId", "documentName", "ownerUid", "payload", "totalItems", "createdAt"]
+    },
+    "DocumentComparison": {
+      "title": "DocumentComparison",
+      "description": "Multi-document AI comparison report with evidence citations.",
+      "type": "object",
+      "properties": {
+        "comparisonId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentIds": {
+          "type": "array"
+        },
+        "documentNames": {
+          "type": "array"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["comparisonId", "ownerUid", "documentIds", "documentNames", "query", "result", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and AI/theme preferences."
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Uploaded document metadata records owned by individual users."
+    },
+    "/documentChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DocumentChunk" },
+      "description": "Document chunk metadata and references to persistent vector embeddings."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User chat conversations associated with selected documents."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's conversation."
+    },
+    "/summaries/{summaryId}": {
+      "schema": { "$ref": "#/entities/SavedSummary" },
+      "description": "Saved document summaries owned by individual users."
+    },
+    "/extractions/{extractionId}": {
+      "schema": { "$ref": "#/entities/ExtractedEntities" },
+      "description": "Saved structured information extractions owned by individual users."
+    },
+    "/comparisons/{comparisonId}": {
+      "schema": { "$ref": "#/entities/DocumentComparison" },
+      "description": "Saved multi-document comparison reports owned by individual users."
+    }
+  }
+}
